@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Browse Items — Lost & Found</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+
+<header class="navbar" id="navbar"></header>
+
+<main class="page">
+  <div class="page-header">
+    <h1 class="page-title">Browse Items</h1>
+    <p class="page-subtitle">All items currently in the lost & found system</p>
+  </div>
+
+  <!-- Filters -->
+  <div class="filters">
+    <div class="filter-group">
+      <label>Search</label>
+      <input type="text" id="f-search" placeholder="e.g. Wallet, Phone…"/>
+    </div>
+    <div class="filter-group">
+      <label>Category</label>
+      <select id="f-category">
+        <option value="">All Categories</option>
+        <option>Electronics</option>
+        <option>Accessory</option>
+        <option>Study</option>
+        <option>Document</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label>Color</label>
+      <select id="f-color">
+        <option value="">All Colors</option>
+        <option>Black</option><option>Blue</option><option>White</option>
+        <option>Gray</option><option>Red</option><option>Brown</option>
+        <option>Silver</option><option>Gold</option><option>Green</option><option>Yellow</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label>Location</label>
+      <select id="f-location">
+        <option value="">All Locations</option>
+      </select>
+    </div>
+    <div>
+      <button class="btn btn-primary" onclick="loadItems()">🔍 Search</button>
+    </div>
+    <div>
+      <button class="btn btn-outline" onclick="clearFilters()">✕ Clear</button>
+    </div>
+  </div>
+
+  <div id="count" style="margin-bottom:1rem;color:var(--muted);font-size:0.88rem;"></div>
+  <div class="grid-3" id="items-grid">
+    <div class="loader"><div class="spinner"></div>Loading items...</div>
+  </div>
+</main>
+
+<script src="../js/api.js"></script>
+<script src="../js/navbar.js"></script>
+<script>
+async function loadLocations() {
+  const locs = await api.get("/locations");
+  const sel = document.getElementById("f-location");
+  locs.forEach(l => sel.innerHTML += `<option value="${l.Location_Name}">${l.Location_Name}</option>`);
+}
+
+async function loadItems() {
+  const search   = document.getElementById("f-search").value.trim();
+  const category = document.getElementById("f-category").value;
+  const color    = document.getElementById("f-color").value;
+  const location = document.getElementById("f-location").value;
+
+  const params = new URLSearchParams();
+  if (search)   params.set("search",   search);
+  if (category) params.set("category", category);
+  if (color)    params.set("color",    color);
+  if (location) params.set("location", location);
+
+  showLoader("items-grid");
+  try {
+    const items = await api.get("/items?" + params.toString());
+    document.getElementById("count").textContent = `${items.length} item${items.length !== 1 ? "s" : ""} found`;
+
+    if (!items.length) {
+      document.getElementById("items-grid").innerHTML = `
+        <div class="empty" style="grid-column:1/-1;">
+          <div class="empty-icon">🔍</div>
+          <h3>No items match your search</h3>
+          <p>Try different filters or <a href="report.html" style="color:var(--accent);">report a found item</a>.</p>
+        </div>`;
+      return;
+    }
+
+    document.getElementById("items-grid").innerHTML = items.map(item => `
+      <div class="card" onclick="location.href='item-detail.html?id=${item.Item_ID}'" style="cursor:pointer;">
+        <div class="card-body">
+          <div style="font-size:2.2rem;margin-bottom:0.75rem;">${categoryIcon(item.Category)}</div>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.5rem;margin-bottom:0.5rem;">
+            <h3 class="card-title">${item.Item_Name}</h3>
+            ${statusBadge(item.Verification_Status)}
+          </div>
+          <div class="card-meta">
+            <span>📂 ${item.Category}</span>
+            <span>🎨 ${item.Color}</span>
+            <span>📍 ${item.Location_Name}</span>
+            <span>📅 ${fmtDate(item.Date_Found)}</span>
+            <span>👤 Found by ${item.Finder_Name}</span>
+          </div>
+          <div style="margin-top:1rem;">
+            <a href="item-detail.html?id=${item.Item_ID}" class="btn btn-outline btn-sm">View Details →</a>
+          </div>
+        </div>
+      </div>`).join("");
+  } catch(e) {
+    document.getElementById("items-grid").innerHTML = `
+      <div class="empty" style="grid-column:1/-1;">
+        <div class="empty-icon">⚠️</div>
+        <h3>Failed to load</h3><p>${e.message}</p>
+      </div>`;
+  }
+}
+
+function clearFilters() {
+  ["f-search","f-category","f-color","f-location"].forEach(id => {
+    const el = document.getElementById(id);
+    el.value = el.tagName === "SELECT" ? "" : "";
+  });
+  loadItems();
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  await loadLocations();
+  await loadItems();
+  // search on Enter
+  document.getElementById("f-search").addEventListener("keyup", e => { if (e.key === "Enter") loadItems(); });
+});
+</script>
+</body>
+</html>

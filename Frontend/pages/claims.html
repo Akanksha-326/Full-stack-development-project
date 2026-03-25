@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Claims — Lost & Found</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+
+<header class="navbar" id="navbar"></header>
+
+<main class="page">
+  <div class="page-header">
+    <h1 class="page-title">Claim Requests</h1>
+    <p class="page-subtitle">Track all claim submissions and their verification status</p>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" onclick="filterClaims('', this)">All</button>
+    <button class="tab" onclick="filterClaims('Verified', this)">✓ Verified</button>
+    <button class="tab" onclick="filterClaims('Pending', this)">⏳ Pending</button>
+  </div>
+
+  <div id="claims-count" style="margin-bottom:1rem;color:var(--muted);font-size:0.88rem;"></div>
+
+  <div class="card">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Claim ID</th>
+            <th>Item</th>
+            <th>Owner</th>
+            <th>Contact</th>
+            <th>ID Proof</th>
+            <th>Location</th>
+            <th>Claim Date</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="claims-body">
+          <tr><td colspan="8" style="text-align:center;padding:2rem;color:var(--muted);">
+            <div class="spinner" style="margin:0 auto 0.5rem;"></div>Loading…
+          </td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<script src="../js/api.js"></script>
+<script src="../js/navbar.js"></script>
+<script>
+let allClaims = [];
+
+async function loadClaims() {
+  try {
+    allClaims = await api.get("/claims");
+    renderClaims(allClaims);
+  } catch(e) {
+    document.getElementById("claims-body").innerHTML =
+      `<tr><td colspan="8" style="text-align:center;padding:2rem;color:var(--muted);">⚠️ ${e.message}</td></tr>`;
+  }
+}
+
+function renderClaims(claims) {
+  document.getElementById("claims-count").textContent = `${claims.length} claim${claims.length !== 1 ? "s" : ""}`;
+  if (!claims.length) {
+    document.getElementById("claims-body").innerHTML =
+      `<tr><td colspan="8" style="text-align:center;padding:2rem;color:var(--muted);">No claims found.</td></tr>`;
+    return;
+  }
+  document.getElementById("claims-body").innerHTML = claims.map(c => `
+    <tr>
+      <td><strong>#${c.Claim_ID}</strong></td>
+      <td>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span>${categoryIcon(c.Category)}</span>
+          <div>
+            <div style="font-weight:500;">${c.Item_Name}</div>
+            <div style="font-size:0.78rem;color:var(--muted);">${c.Color} · ${c.Category}</div>
+          </div>
+        </div>
+      </td>
+      <td>${c.Owner_Name}</td>
+      <td>
+        <div style="font-size:0.85rem;">${c.Owner_Phone}</div>
+        <div style="font-size:0.78rem;color:var(--muted);">${c.Owner_Email}</div>
+      </td>
+      <td><span class="badge badge-cat">${c.ID_Proof_Type}</span></td>
+      <td>📍 ${c.Location_Name}</td>
+      <td>${fmtDate(c.Claim_Date)}</td>
+      <td>${statusBadge(c.Verification_Status)}</td>
+    </tr>`).join("");
+}
+
+function filterClaims(status, btn) {
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  btn.classList.add("active");
+  const filtered = status ? allClaims.filter(c => c.Verification_Status === status) : allClaims;
+  renderClaims(filtered);
+}
+
+document.addEventListener("DOMContentLoaded", loadClaims);
+</script>
+</body>
+</html>

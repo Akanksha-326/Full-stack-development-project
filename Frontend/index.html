@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Lost & Found — Campus Portal</title>
+  <link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+
+<header class="navbar" id="navbar"></header>
+
+<main class="page">
+
+  <!-- Hero -->
+  <section class="hero">
+    <h1 class="hero-title">Campus <em>Lost & Found</em> Portal</h1>
+    <p class="hero-sub">Lost something on campus? Found an item? We help reunite people with their belongings quickly and safely.</p>
+    <div class="hero-btns">
+      <a href="pages/items.html" class="btn btn-primary">Browse Lost Items</a>
+      <a href="pages/report.html" class="btn btn-outline">Report a Found Item</a>
+    </div>
+  </section>
+
+  <!-- Stats -->
+  <div class="stats-row" id="stats-row">
+    <div class="stat-card accent"><div class="stat-num" id="s-total">—</div><div class="stat-label">Total Items</div></div>
+    <div class="stat-card green"> <div class="stat-num" id="s-verified">—</div><div class="stat-label">Returned</div></div>
+    <div class="stat-card amber"> <div class="stat-num" id="s-pending">—</div><div class="stat-label">Pending Claims</div></div>
+  </div>
+
+  <!-- Recent Items -->
+  <div class="page-header">
+    <h2 class="page-title">Recent Items</h2>
+    <p class="page-subtitle">Latest items found on campus</p>
+  </div>
+  <div class="grid-3" id="recent-items">
+    <div class="loader"><div class="spinner"></div>Loading...</div>
+  </div>
+
+  <!-- Category breakdown -->
+  <div class="page-header" style="margin-top:2.5rem;">
+    <h2 class="page-title">By Category</h2>
+  </div>
+  <div class="grid-3" id="cat-cards"></div>
+
+</main>
+
+<script src="js/api.js"></script>
+<script src="js/navbar.js"></script>
+<script>
+// Override navbar hrefs for root level
+document.addEventListener("DOMContentLoaded", async () => {
+  const nav = document.getElementById("navbar");
+  nav.innerHTML = `
+    <a class="nav-brand" href="index.html">🔍 <span>Lost</span>&Found</a>
+    <nav class="nav-links">
+      <a href="index.html" class="active">🏠 <span>Home</span></a>
+      <a href="pages/items.html">📦 <span>Items</span></a>
+      <a href="pages/claims.html">📋 <span>Claims</span></a>
+      <a href="pages/admin.html">⚙️ <span>Admin</span></a>
+      <a href="pages/report.html" class="btn-report">+ Report Item</a>
+    </nav>`;
+
+  // Load stats
+  try {
+    const stats = await api.get("/stats");
+    document.getElementById("s-total").textContent    = stats.total_items;
+    document.getElementById("s-verified").textContent = stats.verified_claims;
+    document.getElementById("s-pending").textContent  = stats.pending_claims;
+
+    // Category cards
+    const catColors = { Electronics:"🔵", Accessory:"🟠", Study:"🟢", Document:"🟣" };
+    document.getElementById("cat-cards").innerHTML = stats.by_category.map(c => `
+      <div class="card" style="cursor:default;">
+        <div class="card-body" style="display:flex;align-items:center;gap:1rem;">
+          <div style="font-size:2.5rem;">${categoryIcon(c.Category)}</div>
+          <div>
+            <div style="font-family:'DM Serif Display',serif;font-size:1.6rem;">${c.total}</div>
+            <div style="color:var(--muted);font-size:0.85rem;">${c.Category}</div>
+          </div>
+        </div>
+      </div>`).join("");
+  } catch(e) { console.error(e); }
+
+  // Load recent items (last 6)
+  try {
+    const items = await api.get("/items");
+    const recent = items.slice(0, 6);
+    if (!recent.length) {
+      document.getElementById("recent-items").innerHTML = `<div class="empty"><div class="empty-icon">📦</div><h3>No items yet</h3></div>`;
+      return;
+    }
+    document.getElementById("recent-items").innerHTML = recent.map(item => `
+      <div class="card" onclick="location.href='pages/item-detail.html?id=${item.Item_ID}'" style="cursor:pointer;">
+        <div class="card-body">
+          <div style="font-size:2.5rem;margin-bottom:0.75rem;">${categoryIcon(item.Category)}</div>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:0.5rem;">
+            <h3 class="card-title">${item.Item_Name}</h3>
+            ${statusBadge(item.Verification_Status)}
+          </div>
+          <div class="card-meta">
+            <span>📂 ${item.Category}</span>
+            <span>🎨 ${item.Color}</span>
+            <span>📍 ${item.Location_Name}</span>
+            <span>📅 ${fmtDate(item.Date_Found)}</span>
+          </div>
+          <div style="margin-top:0.75rem;display:flex;justify-content:flex-end;">
+            <span class="badge badge-cat">${item.Category}</span>
+          </div>
+        </div>
+      </div>`).join("");
+  } catch(e) {
+    document.getElementById("recent-items").innerHTML = `<div class="empty"><div class="empty-icon">⚠️</div><h3>Could not load items</h3><p>Make sure the backend is running.</p></div>`;
+  }
+});
+</script>
+</body>
+</html>

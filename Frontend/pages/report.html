@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Report Item — Lost & Found</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+
+<header class="navbar" id="navbar"></header>
+
+<main class="page">
+  <div class="page-header">
+    <h1 class="page-title">Report a Found Item</h1>
+    <p class="page-subtitle">Fill in the details below — our team will log it into the system.</p>
+  </div>
+
+  <div style="max-width:640px;">
+    <div class="card">
+      <div class="card-body" style="padding:2rem;">
+        <form id="report-form">
+
+          <h3 style="font-weight:600;margin-bottom:1rem;padding-bottom:0.5rem;border-bottom:1px solid var(--border);">📦 Item Details</h3>
+          <div class="form-grid" style="margin-bottom:1.5rem;">
+            <div class="form-group">
+              <label>Item Name *</label>
+              <input type="text" id="item-name" required placeholder="e.g. Black Wallet"/>
+            </div>
+            <div class="form-group">
+              <label>Category *</label>
+              <select id="item-cat" required>
+                <option value="">Select category</option>
+                <option>Electronics</option>
+                <option>Accessory</option>
+                <option>Study</option>
+                <option>Document</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Color *</label>
+              <input type="text" id="item-color" required placeholder="e.g. Black, Blue"/>
+            </div>
+            <div class="form-group">
+              <label>Date Found *</label>
+              <input type="date" id="item-date" required/>
+            </div>
+            <div class="form-group full">
+              <label>Location Found *</label>
+              <select id="item-location" required>
+                <option value="">Select location</option>
+              </select>
+            </div>
+          </div>
+
+          <h3 style="font-weight:600;margin-bottom:1rem;padding-bottom:0.5rem;border-bottom:1px solid var(--border);">👤 Your Details (Finder)</h3>
+          <div class="form-grid" style="margin-bottom:1.5rem;">
+            <div class="form-group">
+              <label>Your Name *</label>
+              <input type="text" id="finder-name" required placeholder="Full name"/>
+            </div>
+            <div class="form-group">
+              <label>Role *</label>
+              <select id="finder-role" required>
+                <option value="">Select role</option>
+                <option>Student</option>
+                <option>Staff</option>
+                <option>Faculty</option>
+                <option>Visitor</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Phone Number *</label>
+              <input type="tel" id="finder-phone" required placeholder="10-digit number"/>
+            </div>
+            <div class="form-group">
+              <label>Email *</label>
+              <input type="email" id="finder-email" required placeholder="your@email.com"/>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block" id="submit-btn">
+            Submit Report
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Success message (hidden) -->
+    <div id="success-msg" style="display:none;" class="card" style="border-color:var(--green);">
+      <div class="card-body" style="text-align:center;padding:2rem;">
+        <div style="font-size:3rem;margin-bottom:1rem;">✅</div>
+        <h2 style="font-family:'DM Serif Display',serif;margin-bottom:0.5rem;">Item Reported!</h2>
+        <p style="color:var(--muted);margin-bottom:1rem;">Thank you for your honesty. The item has been logged into the system.</p>
+        <a href="items.html" class="btn btn-primary">View All Items</a>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="../js/api.js"></script>
+<script src="../js/navbar.js"></script>
+<script>
+async function loadLocations() {
+  const locs = await api.get("/locations");
+  const sel = document.getElementById("item-location");
+  locs.forEach(l => sel.innerHTML += `<option value="${l.Location_ID}">${l.Location_Name}</option>`);
+}
+
+// Set today as default date
+document.addEventListener("DOMContentLoaded", async () => {
+  document.getElementById("item-date").value = new Date().toISOString().split("T")[0];
+  await loadLocations();
+});
+
+document.getElementById("report-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const btn = document.getElementById("submit-btn");
+  btn.textContent = "Submitting…"; btn.disabled = true;
+
+  try {
+    await api.post("/items", {
+      item_name:    document.getElementById("item-name").value,
+      category:     document.getElementById("item-cat").value,
+      color:        document.getElementById("item-color").value,
+      date_found:   document.getElementById("item-date").value,
+      location_id:  document.getElementById("item-location").value,
+      finder_name:  document.getElementById("finder-name").value,
+      finder_phone: document.getElementById("finder-phone").value,
+      finder_email: document.getElementById("finder-email").value,
+      finder_role:  document.getElementById("finder-role").value,
+    });
+    document.getElementById("report-form").closest(".card").style.display = "none";
+    document.getElementById("success-msg").style.display = "block";
+  } catch(err) {
+    toast(err.message, "error");
+    btn.textContent = "Submit Report"; btn.disabled = false;
+  }
+});
+</script>
+</body>
+</html>

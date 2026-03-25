@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Admin Dashboard — Lost & Found</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+
+<header class="navbar" id="navbar"></header>
+
+<main class="page">
+  <div class="page-header">
+    <h1 class="page-title">Admin Dashboard</h1>
+    <p class="page-subtitle">Manage and verify all claim requests</p>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-row">
+    <div class="stat-card accent"><div class="stat-num" id="s-total">—</div><div class="stat-label">Total Items</div></div>
+    <div class="stat-card green"> <div class="stat-num" id="s-verified">—</div><div class="stat-label">Verified Claims</div></div>
+    <div class="stat-card amber"> <div class="stat-num" id="s-pending">—</div><div class="stat-label">Pending Claims</div></div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" onclick="filterClaims('Pending', this)">⏳ Pending (Action Needed)</button>
+    <button class="tab" onclick="filterClaims('Verified', this)">✓ Verified</button>
+    <button class="tab" onclick="filterClaims('', this)">All Claims</button>
+  </div>
+
+  <div class="card">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Claim #</th>
+            <th>Item</th>
+            <th>Owner</th>
+            <th>Contact</th>
+            <th>ID Proof</th>
+            <th>Date</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="admin-body">
+          <tr><td colspan="8" style="text-align:center;padding:2rem;color:var(--muted);">
+            <div class="spinner" style="margin:0 auto 0.5rem;"></div>Loading…
+          </td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Category & Location charts (simple bars) -->
+  <div class="grid-2" style="margin-top:2rem;">
+    <div class="card">
+      <div class="card-body">
+        <h3 style="font-weight:600;margin-bottom:1rem;">Items by Category</h3>
+        <div id="cat-chart"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-body">
+        <h3 style="font-weight:600;margin-bottom:1rem;">Items by Location</h3>
+        <div id="loc-chart"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="../js/api.js"></script>
+<script src="../js/navbar.js"></script>
+<script>
+let allClaims = [];
+
+function makeBar(label, value, max, color = "var(--accent)") {
+  const pct = Math.round((value / max) * 100);
+  return `
+    <div style="margin-bottom:0.75rem;">
+      <div style="display:flex;justify-content:space-between;font-size:0.85rem;margin-bottom:4px;">
+        <span>${label}</span><strong>${value}</strong>
+      </div>
+      <div style="background:var(--border);border-radius:4px;height:8px;overflow:hidden;">
+        <div style="width:${pct}%;height:100%;background:${color};border-radius:4px;transition:width 0.6s;"></div>
+      </div>
+    </div>`;
+}
+
+async function loadStats() {
+  const stats = await api.get("/stats");
+  document.getElementById("s-total").textContent    = stats.total_items;
+  document.getElementById("s-verified").textContent = stats.verified_claims;
+  document.getElementById("s-pending").textContent  = stats.pending_claims;
+
+  const maxCat = Math.max(...stats.by_category.map(c => c.total));
+  document.getElementById("cat-chart").innerHTML = stats.by_category
+    .map(c => makeBar(c.Category, c.total, maxCat, "var(--accent)")).join("");
+
+  const maxLoc = Math.max(...stats.by_location.map(l => l.total));
+  document.getElementById("loc-chart").innerHTML = stats.by_location
+    .map(l => makeBar(l.Location_Name, l.total, maxLoc, "var(--green)")).join("");
+}
+
+async function loadClaims(status = "Pending") {
+  try {
+    allClaims = await api.get("/claims");
+    renderClaims(status);
+  } catch(e) {
+    document.getElementById("admin-body").innerHTML =
+      `<tr><td colspan="8" style="text-align:center;padding:2rem;color:var(--muted);">⚠️ ${e.message}</td></tr>`;
+  }
+}
+
+function renderClaims(status) {
+  const claims = status ? allClaims.filter(c => c.Verification_Status === status) : allClaims;
+  if (!claims.length) {
+    document.getElementById("admin-body").innerHTML =
+      `<tr><td colspan="8" style="text-align:center;padding:2rem;color:var(--muted);">No ${status.toLowerCase() || ""} claims.</td></tr>`;
+    return;
+  }
+  document.getElementById("admin-body").innerHTML = claims.map(c => `
+    <tr id="row-${c.Claim_ID}">
+      <td><strong>#${c.Claim_ID}</strong></td>
+      <td>
+        <div style="font-weight:500;">${categoryIcon(c.Category)} ${c.Item_Name}</div>
+        <div style="font-size:0.78rem;color:var(--muted);">${c.Color} · ${c.Category}</div>
+      </td>
+      <td>${c.Owner_Name}</td>
+      <td>
+        <div style="font-size:0.83rem;">${c.Owner_Phone}</div>
+        <div style="font-size:0.78rem;color:var(--muted);">${c.Owner_Email}</div>
+      </td>
+      <td><span class="badge badge-cat">${c.ID_Proof_Type}</span></td>
+      <td style="font-size:0.85rem;">${fmtDate(c.Claim_Date)}</td>
+      <td>${statusBadge(c.Verification_Status)}</td>
+      <td>
+        ${c.Verification_Status === "Pending" ? `
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-success btn-sm" onclick="updateClaim(${c.Claim_ID},'Verified')">✓ Verify</button>
+            <button class="btn btn-outline btn-sm" onclick="updateClaim(${c.Claim_ID},'Rejected')" style="color:var(--accent);border-color:var(--accent);">✕ Reject</button>
+          </div>` : `<span style="color:var(--muted);font-size:0.85rem;">—</span>`}
+      </td>
+    </tr>`).join("");
+}
+
+async function updateClaim(claimId, status) {
+  try {
+    await api.patch(`/claims/${claimId}/verify`, { status });
+    toast(`Claim #${claimId} ${status.toLowerCase()}!`, status === "Verified" ? "success" : "error");
+    // update row badge inline
+    const idx = allClaims.findIndex(c => c.Claim_ID === claimId);
+    if (idx !== -1) allClaims[idx].Verification_Status = status;
+    const row = document.getElementById(`row-${claimId}`);
+    if (row) {
+      row.cells[6].innerHTML = statusBadge(status);
+      row.cells[7].innerHTML = `<span style="color:var(--muted);font-size:0.85rem;">—</span>`;
+    }
+    await loadStats();
+  } catch(e) {
+    toast(e.message, "error");
+  }
+}
+
+function filterClaims(status, btn) {
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  btn.classList.add("active");
+  renderClaims(status);
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  await loadStats();
+  await loadClaims("Pending");
+});
+</script>
+</body>
+</html>
